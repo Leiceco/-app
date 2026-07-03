@@ -43,7 +43,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
   }
 
   void _onDataChanged() {
-    if (_disposed) return;
+    if (_disposed || !mounted) return;
     _loadMeta();
   }
 
@@ -51,7 +51,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
     final db = await DatabaseHelper.database;
     final books = await db.query('account_books');
     if (mounted) {
-      setState(() {
+      safeSetState(() {
         _books = books;
         if (_books.isNotEmpty &&
             !_books.any((b) => b['id'] == _bookId)) {
@@ -67,13 +67,14 @@ class _StatisticsPageState extends State<StatisticsPage> {
     String start, end;
 
     if (_period == 'month') {
-      start = DateTime(_currentMonth.year, _currentMonth.month, 1).toIso8601String();
-      // Dart: day=0 取上个月最后一天，配合 23:59:59 覆盖整月
-      end = DateTime(_currentMonth.year, _currentMonth.month + 1, 0, 23, 59, 59)
-          .toIso8601String();
+      start = DateFormat('yyyy-MM-dd').format(
+        DateTime(_currentMonth.year, _currentMonth.month, 1));
+      // DateTime(month+1, day=0) = 当月最后一天
+      end = DateFormat('yyyy-MM-dd').format(
+        DateTime(_currentMonth.year, _currentMonth.month + 1, 0));
     } else {
-      start = DateTime(_currentYear, 1, 1).toIso8601String();
-      end = DateTime(_currentYear, 12, 31, 23, 59, 59).toIso8601String();
+      start = DateFormat('yyyy-MM-dd').format(DateTime(_currentYear, 1, 1));
+      end = DateFormat('yyyy-MM-dd').format(DateTime(_currentYear, 12, 31));
     }
 
     final totals = await db.rawQuery(
@@ -134,7 +135,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
         ));
       }
 
-      setState(() {
+      safeSetState(() {
         _totalExpense = exp;
         _totalIncome = inc;
         _pieSections = pieSections;
@@ -516,7 +517,13 @@ class _StatisticsPageState extends State<StatisticsPage> {
                     icon: const Icon(Icons.chevron_left),
                     onPressed: () {
                       setState(() {
-                        _currentMonth = DateTime(_currentMonth.year, _currentMonth.month - 1);
+                        // 安全处理 1 月 → 上年 12 月
+                        if (_currentMonth.month == 1) {
+                          _currentMonth = DateTime(_currentMonth.year - 1, 12);
+                        } else {
+                          _currentMonth = DateTime(
+                              _currentMonth.year, _currentMonth.month - 1);
+                        }
                       });
                       _loadStats();
                     }),
@@ -526,7 +533,13 @@ class _StatisticsPageState extends State<StatisticsPage> {
                     icon: const Icon(Icons.chevron_right),
                     onPressed: () {
                       setState(() {
-                        _currentMonth = DateTime(_currentMonth.year, _currentMonth.month + 1);
+                        // 安全处理 12 月 → 下年 1 月
+                        if (_currentMonth.month == 12) {
+                          _currentMonth = DateTime(_currentMonth.year + 1, 1);
+                        } else {
+                          _currentMonth = DateTime(
+                              _currentMonth.year, _currentMonth.month + 1);
+                        }
                       });
                       _loadStats();
                     }),

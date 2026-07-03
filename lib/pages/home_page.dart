@@ -59,104 +59,118 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   void _onDataChanged() {
-    if (_disposed) return;
+    if (_disposed || !mounted) return;
     _loadData();
   }
 
   Future<void> _loadData() async {
-    final db = await DatabaseHelper.database;
-    final now = DateTime.now();
-    final monthStart = DateTime(now.year, now.month, 1).toIso8601String();
-    final nextMonth =
-        DateTime(now.year, now.month + 1, 1).toIso8601String();
+    try {
+      final db = await DatabaseHelper.database;
+      final now = DateTime.now();
+      // 使用 yyyy-MM-dd 格式统一日期比较，避免跨月边界崩溃（12月→13月）
+      final monthStart = DateFormat('yyyy-MM-dd').format(DateTime(now.year, now.month, 1));
+      final nextMonthFirstDay = now.month == 12
+          ? DateTime(now.year + 1, 1, 1)
+          : DateTime(now.year, now.month + 1, 1);
+      final nextMonth = DateFormat('yyyy-MM-dd').format(nextMonthFirstDay);
 
-    // --- 账本列表 & 当前选中账本 ---
-    final books = await db.query('account_books');
-    final curBook = books.firstWhere(
-      (b) => b['id'] == _currentBookId,
-      orElse: () => books.isNotEmpty ? books.first : {'name': '日常账本', 'id': 1},
-    );
+      // --- 账本列表 & 当前选中账本 ---
+      final books = await db.query('account_books');
+      final curBook = books.firstWhere(
+        (b) => b['id'] == _currentBookId,
+        orElse: () => books.isNotEmpty ? books.first : {'name': '日常账本', 'id': 1},
+      );
 
-    // --- 月度汇总 ---
-    final expenseSum = await db.rawQuery(
-      '''SELECT COALESCE(SUM(amount),0) as total FROM transactions
-         WHERE type='expense' AND date >= ? AND date < ? AND book_id=?''',
-      [monthStart, nextMonth, _currentBookId],
-    );
-    final incomeSum = await db.rawQuery(
-      '''SELECT COALESCE(SUM(amount),0) as total FROM transactions
-         WHERE type='income' AND date >= ? AND date < ? AND book_id=?''',
-      [monthStart, nextMonth, _currentBookId],
-    );
-    final budgetSum = await db.rawQuery(
-      '''SELECT COALESCE(SUM(amount),0) as total FROM budgets
-         WHERE book_id=? AND period='monthly' AND (category_id IS NULL)''',
-      [_currentBookId],
-    );
-
-    // --- 分类统计（本月支出） ---
-    final catTotals = await db.rawQuery(
-      '''SELECT c.id as cat_id, c.name, c.icon, SUM(t.amount) as total
-         FROM transactions t JOIN categories c ON t.category_id=c.id
-         WHERE t.type='expense' AND t.date >= ? AND t.date < ? AND t.book_id=?
-         GROUP BY t.category_id ORDER BY total DESC''',
-      [monthStart, nextMonth, _currentBookId],
-    );
-
-    // --- 交易列表（全部 / 按筛选条件） ---
-    List<Map<String, dynamic>> transactions;
-    if (_filter == 'all') {
-      transactions = await db.rawQuery(
-        '''SELECT t.*, c.name as cat_name, c.icon as cat_icon
-           FROM transactions t JOIN categories c ON t.category_id=c.id
-           WHERE t.book_id=?
-           ORDER BY t.date DESC, t.id DESC''',
+      // --- 月度汇总 ---
+      final expenseSum = await db.rawQuery(
+        '''SELECT COALESCE(SUM(amount),0) as total FROM transactions
+           WHERE type='expense' AND date >= ? AND date < ? AND book_id=?''',
+        [monthStart, nextMonth, _currentBookId],
+      );
+      final incomeSum = await db.rawQuery(
+        '''SELECT COALESCE(SUM(amount),0) as total FROM transactions
+           WHERE type='income' AND date >= ? AND date < ? AND book_id=?''',
+        [monthStart, nextMonth, _currentBookId],
+      );
+      final budgetSum = await db.rawQuery(
+        '''SELECT COALESCE(SUM(amount),0) as total FROM budgets
+           WHERE book_id=? AND period='monthly' AND (category_id IS NULL)''',
         [_currentBookId],
       );
-    } else {
-      transactions = await db.rawQuery(
-        '''SELECT t.*, c.name as cat_name, c.icon as cat_icon
+
+      // --- 分类统计（本月支出） ---
+      final catTotals = await db.rawQuery(
+        '''SELECT c.id as cat_id, c.name, c.icon, SUM(t.amount) as total
            FROM transactions t JOIN categories c ON t.category_id=c.id
-           WHERE t.book_id=? AND t.type=?
-           ORDER BY t.date DESC, t.id DESC''',
-        [_currentBookId, _filter],
+           WHERE t.type='expense' AND t.date >= ? AND t.date < ? AND t.book_id=?
+           GROUP BY t.category_id ORDER BY total DESC''',
+        [monthStart, nextMonth, _currentBookId],
       );
+
+      // --- 交易列表（全部 / 按筛选条件） ---
+      List<Map<String, dynamic>> transactions;
+      if (_filter == 'all') {
+        transactions = await db.rawQuery(
+          '''SELECT t.*, c.name as cat_name, c.icon as cat_icon
+             FROM transactions t JOIN categories c ON t.category_id=c.id
+             WHERE t.book_id=?
+             ORDER BY t.date DESC, t.id DESC''',
+          [_currentBookId],
+        );
+      } else {
+        transactions = await db.rawQuery(
+          '''SELECT t.*, c.name as cat_name, c.icon as cat_icon
+             FROM transactions t JOIN categories c ON t.category_id=c.id
+             WHERE t.book_id=? AND t.type=?
+             ORDER BY t.date DESC, t.id DESC''',
+          [_currentBookId, _filter],
+        );
+      }
+
+      safeSetState(() {
+          _books = books;
+          _currentBook = curBook['name'] as String;
+          _currentBookId = curBook['id'] as int;
+
+          _monthExpense = (expenseSum.first['total'] as num).toDouble();
+          _monthIncome = (incomeSum.first['total'] as num).toDouble();
+          _monthBudget = (budgetSum.first['total'] as num).toDouble();
+
+          _categoryTotals = {
+            for (var r in catTotals)
+              r['cat_id'] as int: _CatTotal(
+                name: r['name'] as String,
+                icon: r['icon'] as String,
+                total: (r['total'] as num).toDouble(),
+              )
+          };
+
+          _transactions = transactions;
+        });
+      // 加载报告（非阻塞）
+      _loadReports();
+    } catch (e) {
+        safeSetState(() {
+          _transactions = [];
+          _monthExpense = 0;
+          _monthIncome = 0;
+          _monthBudget = 0;
+          _categoryTotals = {};
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('数据加载失败: $e'), duration: const Duration(seconds: 3)),
+        );
     }
-
-    if (mounted) {
-      setState(() {
-        _books = books;
-        _currentBook = curBook['name'] as String;
-        _currentBookId = curBook['id'] as int;
-
-        _monthExpense = (expenseSum.first['total'] as num).toDouble();
-        _monthIncome = (incomeSum.first['total'] as num).toDouble();
-        _monthBudget = (budgetSum.first['total'] as num).toDouble();
-
-        _categoryTotals = {
-          for (var r in catTotals)
-            r['cat_id'] as int: _CatTotal(
-              name: r['name'] as String,
-              icon: r['icon'] as String,
-              total: (r['total'] as num).toDouble(),
-            )
-        };
-
-        _transactions = transactions;
-      });
-    }
-    // 加载报告（非阻塞）
-    _loadReports();
   }
 
   Future<void> _loadReports() async {
     final weekly = await ReportService.generateWeeklyReport();
     final monthly = await ReportService.generateMonthlyReport();
     if (mounted) {
-      setState(() {
-        _weeklyReport = weekly;
-        _monthlyReport = monthly;
-      });
+        safeSetState(() {
+          _weeklyReport = weekly;
+          _monthlyReport = monthly;
+        });
     }
   }
 

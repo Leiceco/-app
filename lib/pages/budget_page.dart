@@ -37,7 +37,7 @@ class _BudgetPageState extends State<BudgetPage> {
   }
 
   void _onDataChanged() {
-    if (_disposed) return;
+    if (_disposed || !mounted) return;
     _load();
   }
 
@@ -50,9 +50,11 @@ class _BudgetPageState extends State<BudgetPage> {
     }
 
     final now = DateTime.now();
-    final start = _period == 'monthly'
-        ? DateTime(now.year, now.month, 1).toIso8601String()
-        : DateTime(now.year, 1, 1).toIso8601String();
+    final start = DateFormat('yyyy-MM-dd').format(
+      _period == 'monthly'
+          ? DateTime(now.year, now.month, 1)
+          : DateTime(now.year, 1, 1),
+    );
 
     final budgets = await db.rawQuery(
       '''SELECT b.*, c.name as cat_name, c.icon as cat_icon
@@ -69,7 +71,7 @@ class _BudgetPageState extends State<BudgetPage> {
     );
 
     if (mounted) {
-      setState(() {
+      safeSetState(() {
         _books = books;
         _budgets = budgets;
         _spentMap = {
@@ -101,7 +103,7 @@ class _BudgetPageState extends State<BudgetPage> {
     });
     _amountCtrl.clear();
     AppState.notify();
-    _load();
+    // _load() 由 AppState 监听器自动触发，无需重复调用
   }
 
   Future<void> _deleteBudget(int id) async {
@@ -128,7 +130,7 @@ class _BudgetPageState extends State<BudgetPage> {
     final db = await DatabaseHelper.database;
     await db.delete('budgets', where: 'id=?', whereArgs: [id]);
     AppState.notify();
-    _load();
+    // _load() 由 AppState 监听器自动触发，无需重复调用
   }
 
   /// 计算某条预算已花费金额。

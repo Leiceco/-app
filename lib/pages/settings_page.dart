@@ -33,7 +33,7 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   void _onDataChanged() {
-    if (_disposed) return;
+    if (_disposed || !mounted) return;
     _load();
   }
 
@@ -42,13 +42,13 @@ class _SettingsPageState extends State<SettingsPage> {
     final books = await db.query('account_books');
     final ec = await db.query('categories', where: 'type=?', whereArgs: ['expense'], orderBy: 'sort_order');
     final ic = await db.query('categories', where: 'type=?', whereArgs: ['income'], orderBy: 'sort_order');
-    if (mounted) setState(() { _books = books; _expenseCats = ec; _incomeCats = ic; });
+    safeSetState(() { _books = books; _expenseCats = ec; _incomeCats = ic; });
 
     // 加载通知时间偏好
     final prefs = await SharedPreferences.getInstance();
     final h = prefs.getInt('reminder_hour') ?? 21;
     final m = prefs.getInt('reminder_minute') ?? 0;
-    if (mounted) setState(() { _reminderHour = h; _reminderMinute = m; });
+    safeSetState(() { _reminderHour = h; _reminderMinute = m; });
   }
 
   Future<void> _addBook() async {
@@ -239,6 +239,15 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _deleteBook(int id) async {
+    // 至少保留一个账本
+    if (_books.length <= 1) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('至少保留一个账本')),
+        );
+      }
+      return;
+    }
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -375,7 +384,7 @@ class _SettingsPageState extends State<SettingsPage> {
           Text('关于', style: Theme.of(context).textTheme.titleMedium),
           const ListTile(
             title: Text('记账助手 v1.1'),
-            subtitle: Text('纯本地记账 · 智能解析 · 语音录入 · 完全离线'),
+            subtitle: Text('纯本地记账 · 智能解析 · 拍照识别 · 完全离线'),
           ),
         ],
       ),
