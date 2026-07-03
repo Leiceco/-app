@@ -27,7 +27,14 @@
       "Bash(git add *)",
       "Bash(git commit -m 'fix: 修复语音回调竞态导致的 _dependents.isEmpty 断言崩溃 *)",
       "Bash(git push *)",
-      "Bash(git commit *)"
+      "Bash(git commit *)",
+      "Bash(./build/windows/x64/runner/Debug/ocr_app.exe *)",
+      "Bash(tasklist /fi \"imagename eq ocr_app.exe\")",
+      "Bash(start *)",
+      "Bash(cmd.exe *)",
+      "Bash(taskkill /f /im ocr_app.exe)",
+      "Bash(E:/android-studio/Flutter/bin/flutter.bat build *)",
+      "Bash(E:\\\\android-studio\\\\Flutter\\\\bin\\\\dart.bat analyze *)"
     ]
   }
 }

@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import '../database/database_helper.dart';
 
 /// 异常检测结果
@@ -36,9 +37,9 @@ class AnomalyDetector {
 
     // 2. 金额突增（超出该分类近 30 天平均值的 3 倍）
     if (type == 'expense') {
-      final thirtyDaysAgo = DateTime.now()
-          .subtract(const Duration(days: 30))
-          .toIso8601String();
+      final thirtyDaysAgo = DateFormat('yyyy-MM-dd').format(
+        DateTime.now().subtract(const Duration(days: 30)),
+      );
       final history = await db.rawQuery(
         '''SELECT AVG(amount) as avg_amt, COUNT(*) as cnt
            FROM transactions
@@ -55,10 +56,15 @@ class AnomalyDetector {
     }
 
     // 3. 预算超支检查
-    final monthStart = DateTime(
-      DateTime.now().year, DateTime.now().month, 1).toIso8601String();
-    final nextMonth = DateTime(
-      DateTime.now().year, DateTime.now().month + 1, 1).toIso8601String();
+    final now = DateTime.now();
+    final monthStart = DateFormat('yyyy-MM-dd').format(
+      DateTime(now.year, now.month, 1),
+    );
+    // 安全计算下月第一天，避免 12 月 → 13 月越界崩溃
+    final nextMonthFirstDay = now.month == 12
+        ? DateTime(now.year + 1, 1, 1)
+        : DateTime(now.year, now.month + 1, 1);
+    final nextMonth = DateFormat('yyyy-MM-dd').format(nextMonthFirstDay);
 
     final budgets = await db.rawQuery(
       '''SELECT amount FROM budgets

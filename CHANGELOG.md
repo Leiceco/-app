@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.0.3] - 2026-06-27
+
+### 🗑️ 移除语音录入功能
+
+- **删除 `speech_to_text` 依赖**：从 `pubspec.yaml` 移除 `speech_to_text: ^7.3.0` 及关联平台包
+- **删除语音 UI**：移除记账页麦克风按钮、`_toggleVoice()` 方法、`_initSpeech()` 初始化逻辑
+- **更新描述文案**：设置页副标题从"语音录入"改为"拍照识别"
+
+### 🐛 断言崩溃深度修复
+
+- **`AppState.notify()` 双重延迟**：`Future.microtask` + `addPostFrameCallback` 两层异步，彻底消除 InheritedWidget 停用窗口期
+- **`budget_page` 修复双重加载**：`_addBudget()` / `_deleteBudget()` 移除重复的 `_load()` 手动调用，统一走 AppState 监听器刷新
+
+---
+
 ## [2.0.2] - 2026-06-27
 
 ### 🐛 全局修复：`_dependents.isEmpty` 断言崩溃

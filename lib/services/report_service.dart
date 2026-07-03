@@ -25,7 +25,10 @@ class ReportService {
   static Future<ReportSummary> generateMonthlyReport({int? bookId}) async {
     final now = DateTime.now();
     final monthStart = DateTime(now.year, now.month, 1);
-    final lastMonthStart = DateTime(now.year, now.month - 1, 1);
+    // 安全计算上月第一天，避免 1 月 → 0 月越界崩溃
+    final lastMonthStart = now.month == 1
+        ? DateTime(now.year - 1, 12, 1)
+        : DateTime(now.year, now.month - 1, 1);
     final lastMonthEnd = monthStart;
 
     return _generateReport(
@@ -72,10 +75,10 @@ class ReportService {
     final db = await DatabaseHelper.database;
     final fmt = NumberFormat('#,##0.00');
 
-    final startStr = start.toIso8601String();
-    final endStr = end.toIso8601String();
-    final cmpStartStr = compareStart.toIso8601String();
-    final cmpEndStr = compareEnd.toIso8601String();
+    final startStr = DateFormat('yyyy-MM-dd').format(start);
+    final endStr = DateFormat('yyyy-MM-dd').format(end);
+    final cmpStartStr = DateFormat('yyyy-MM-dd').format(compareStart);
+    final cmpEndStr = DateFormat('yyyy-MM-dd').format(compareEnd);
 
     String bookFilter = '';
     List<Object?> args = [startStr, endStr];

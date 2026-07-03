@@ -60,7 +60,6 @@ class _SettingsPageState extends State<SettingsPage> {
         content: TextField(
           controller: ctrl,
           decoration: const InputDecoration(hintText: '账本名称'),
-          autofocus: true,
         ),
         actions: [
           TextButton(
@@ -123,7 +122,6 @@ class _SettingsPageState extends State<SettingsPage> {
             TextField(
               controller: nameCtrl,
               decoration: const InputDecoration(labelText: '名称'),
-              autofocus: true,
             ),
             TextField(
               controller: iconCtrl,

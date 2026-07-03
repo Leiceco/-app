@@ -7,34 +7,43 @@ import '../database/database_helper.dart';
 
 class NotificationService {
   static final _notifications = FlutterLocalNotificationsPlugin();
+  static bool _available = false;
 
   // ---- 初始化 ----
   static Future<void> init() async {
-    tz_data.initializeTimeZones();
+    try {
+      tz_data.initializeTimeZones();
 
-    const androidSettings =
-        AndroidInitializationSettings('@mipmap/ic_launcher');
-    const iosSettings = DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
-    );
-    const settings = InitializationSettings(
-      android: androidSettings,
-      iOS: iosSettings,
-    );
+      const androidSettings =
+      AndroidInitializationSettings('@mipmap/ic_launcher');
+      const iosSettings = DarwinInitializationSettings(
+        requestAlertPermission: true,
+        requestBadgePermission: true,
+        requestSoundPermission: true,
+      );
+      const settings = InitializationSettings(
+        android: androidSettings,
+        iOS: iosSettings,
+      );
 
-    await _notifications.initialize(
-      settings,
-      onDidReceiveNotificationResponse: _onNotificationTap,
-    );
+      await _notifications.initialize(
+        settings,
+        onDidReceiveNotificationResponse: _onNotificationTap,
+      );
+      _available = true;
 
-    // App 启动时重新调度每日提醒
-    await _rescheduleDailyReminder();
+      // App 启动时重新调度每日提醒（必须在 initialize 之后调用）
+      await _rescheduleDailyReminder();
+    } catch (_) {
+      // 平台不支持通知（如 Windows 桌面端），静默降级
+      _available = false;
+    }
   }
 
   // ---- 每日提醒 ----
   static Future<void> scheduleDailyReminder({int hour = 21, int minute = 0}) async {
+    if (!_available) return;
+
     // 取消旧提醒
     await _notifications.cancel(100);
 
@@ -45,6 +54,7 @@ class NotificationService {
       importance: Importance.defaultImportance,
       priority: Priority.defaultPriority,
     );
+    // 注意：iOS 和 Windows 配置可按需添加，目前只做了 Android 详情
     final details = NotificationDetails(android: androidDetails);
 
     // 使用 timezone 包调度每日定时通知
@@ -70,7 +80,7 @@ class NotificationService {
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       matchDateTimeComponents: DateTimeComponents.time,
       uiLocalNotificationDateInterpretation:
-          UILocalNotificationDateInterpretation.absoluteTime,
+      UILocalNotificationDateInterpretation.absoluteTime,
     );
 
     // 保存提醒时间
@@ -99,6 +109,8 @@ class NotificationService {
 
   /// 检查今天是否有记录，没有则发通知
   static Future<void> checkAndRemind() async {
+    if (!_available) return;
+
     final db = await DatabaseHelper.database;
     final today = DateTime.now().toIso8601String().substring(0, 10);
     final count = await db.rawQuery(
@@ -152,6 +164,8 @@ class NotificationService {
     required String title,
     required String body,
   }) async {
+    if (!_available) return;
+
     final androidDetails = const AndroidNotificationDetails(
       'report',
       '消费报告',

@@ -271,14 +271,14 @@ class ImportService {
           catCache[catKey] = categoryId;
         }
 
-        final isoDate = date.toIso8601String();
+        final formattedDate = DateFormat('yyyy-MM-dd').format(date);
 
         // 去重检查
         final existing = await db.rawQuery(
           '''SELECT id FROM transactions
              WHERE book_id=? AND date=? AND type=? AND category_id=? AND amount=?
              LIMIT 1''',
-          [bookId, isoDate, type, categoryId, amount],
+          [bookId, formattedDate, type, categoryId, amount],
         );
 
         if (existing.isNotEmpty) {
@@ -305,7 +305,7 @@ class ImportService {
           'amount': amount,
           'type': type,
           'note': note,
-          'date': isoDate,
+          'date': formattedDate,
           'created_at': DateTime.now().toIso8601String(),
         });
         result.success++;

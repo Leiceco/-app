@@ -35,7 +35,6 @@
 | image_picker | 拍照/相册选择 |
 | excel | Excel 文件生成与解析 |
 | file_picker | 系统文件选择器 |
-| speech_to_text | 离线语音识别转文字 |
 | flutter_local_notifications | 本地定时通知推送 |
 | shared_preferences | 偏好设置存储 |
 | share_plus | 分享导出文件 |
