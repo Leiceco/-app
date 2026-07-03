@@ -83,7 +83,7 @@ class _SettingsPageState extends State<SettingsPage> {
         ],
       ),
     );
-    ctrl.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) => ctrl.dispose());
     if (name != null && name.isNotEmpty) {
       try {
         final db = await DatabaseHelper.database;
@@ -153,8 +153,10 @@ class _SettingsPageState extends State<SettingsPage> {
         ],
       ),
     );
-    nameCtrl.dispose();
-    iconCtrl.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      nameCtrl.dispose();
+      iconCtrl.dispose();
+    });
     if (result != null && (result['name'] ?? '').isNotEmpty) {
       try {
         final db = await DatabaseHelper.database;
